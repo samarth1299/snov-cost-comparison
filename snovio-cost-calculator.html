@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Internal Cost Model — Snov.io vs. Alternate Stack</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1B0E3D;
+    --ink-soft:#59507A;
+    --ink-faint:#9993B3;
+    --paper:#FAF9FD;
+    --paper-tint:#F3EFFA;
+    --card:#FFFFFF;
+    --line:#E6E1F2;
+    --line-soft:#EFEBF8;
+
+    --purple-deep:#26134F;
+    --purple:#4B2E9E;
+    --purple-light:#7C5CD9;
+
+    --lime:#C6FF3D;
+
+    --green:#2F7D5D;
+    --green-soft:#E9F3EE;
+    --red:#B14A3B;
+    --red-soft:#FBECE9;
+    --amber:#C98A2E;
+    --amber-soft:#F7EEDD;
+
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:0 28px 96px;}
+  h1,h2,h3{font-family:'Space Grotesk',sans-serif;font-weight:600;margin:0;color:var(--ink);}
+  .mono{font-family:'IBM Plex Mono',monospace;}
+
+  .hero-band{
+    background:
+      radial-gradient(ellipse 700px 340px at 12% -10%, rgba(198,255,61,0.16), transparent 60%),
+      radial-gradient(ellipse 900px 500px at 100% 0%, rgba(124,92,217,0.32), transparent 55%),
+      linear-gradient(135deg, var(--purple-deep) 0%, var(--purple) 62%, #3A2380 100%);
+    padding:44px 28px 56px;
+    margin-bottom:-28px;
+  }
+  .hero-inner{max-width:1080px;margin:0 auto;}
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;
+    color:var(--lime);margin-bottom:14px;display:flex;align-items:center;gap:10px;
+  }
+  .eyebrow::before{content:"";width:22px;height:1px;background:var(--lime);}
+  .hero-band h1{color:#fff;font-size:clamp(24px,3.6vw,34px);line-height:1.16;letter-spacing:-0.01em;max-width:720px;}
+  .hero-band p.sub{max-width:620px;font-size:14.5px;color:rgba(255,255,255,0.72);margin-top:12px;}
+  .internal-tag{
+    display:inline-flex;align-items:center;gap:6px;margin-top:16px;
+    font-family:'IBM Plex Mono',monospace;font-size:11px;color:rgba(255,255,255,0.85);
+    background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.25);
+    padding:5px 12px;border-radius:20px;
+  }
+
+  .panel{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:30px 30px 8px;
+    margin-bottom:32px;
+    box-shadow:0 20px 48px -28px rgba(38,19,79,0.35);
+    position:relative;
+    z-index:2;
+  }
+  .panel-title{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:0.08em;
+    color:var(--ink-faint);margin-bottom:22px;
+  }
+  .field{margin-bottom:26px;}
+  .field-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;gap:12px;}
+  .field-label{font-size:14.5px;font-weight:600;color:var(--ink);}
+  .field-label .hint{font-weight:400;color:var(--ink-faint);font-size:12.5px;display:block;margin-top:2px;}
+  .value-box{display:flex;align-items:center;gap:6px;}
+  .field-value-input{
+    font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;color:var(--purple);
+    background:var(--paper-tint);border:1.5px solid var(--line);padding:5px 8px;border-radius:6px;
+    width:88px;text-align:right;outline:none;transition:border-color .15s ease;
+  }
+  .field-value-input:focus{border-color:var(--purple-light);background:#fff;}
+  .field-unit{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink-faint);}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:5px;
+    background:linear-gradient(90deg, var(--purple-light), var(--line));border-radius:4px;outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:19px;height:19px;border-radius:50%;
+    background:var(--purple);border:3px solid #fff;box-shadow:0 0 0 1px var(--purple),0 2px 6px rgba(38,19,79,0.3);cursor:pointer;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:19px;height:19px;border-radius:50%;background:var(--purple);border:3px solid #fff;
+    box-shadow:0 0 0 1px var(--purple),0 2px 6px rgba(38,19,79,0.3);cursor:pointer;
+  }
+  .scale-marks{display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--ink-faint);margin-top:6px;}
+
+  .toggle-row{display:flex;gap:22px;flex-wrap:wrap;padding:18px 0 22px;border-top:1px solid var(--line-soft);}
+  .toggle-group-label{font-family:'IBM Plex Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-faint);margin-bottom:8px;}
+  .segmented{display:inline-flex;background:var(--paper-tint);border:1px solid var(--line);border-radius:8px;padding:3px;}
+  .segmented button{
+    font-family:'Inter',sans-serif;font-size:13px;font-weight:600;color:var(--ink-soft);
+    background:transparent;border:none;padding:7px 12px;border-radius:6px;cursor:pointer;transition:all .15s ease;white-space:nowrap;
+  }
+  .segmented button.active{background:var(--purple);color:#fff;}
+
+  .advanced-toggle{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-faint);
+    cursor:pointer;user-select:none;display:inline-flex;align-items:center;gap:6px;margin:4px 0 18px;
+  }
+  .advanced-toggle:hover{color:var(--purple);}
+  .advanced-panel{display:none;padding-top:4px;}
+  .advanced-panel.open{display:block;}
+
+  /* ---------- RESULTS: neutral, equal weight ---------- */
+  .result-row{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:20px;align-items:stretch;}
+
+  .result-card{
+    flex:1 1 420px;border-radius:var(--radius);padding:26px 26px 22px;
+    background:var(--card);border:1px solid var(--line);
+  }
+  .result-label{font-family:'IBM Plex Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--ink-faint);}
+  .result-name{font-family:'Space Grotesk',sans-serif;font-size:17px;font-weight:600;margin:5px 0 14px;color:var(--ink);min-height:23px;}
+  .result-amount{font-family:'Space Grotesk',sans-serif;font-size:36px;font-weight:700;color:var(--ink);}
+  .result-amount .per{font-size:15px;font-weight:400;color:var(--ink-faint);}
+  .delta-line{
+    display:flex;align-items:center;gap:7px;margin-top:10px;
+    font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;color:var(--ink-soft);
+  }
+  .delta-line .dot{width:7px;height:7px;border-radius:50%;background:var(--ink-faint);}
+
+  .breakdown{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);}
+  .breakdown-line{
+    display:flex;justify-content:space-between;gap:10px;font-family:'IBM Plex Mono',monospace;font-size:13px;
+    padding:6px 0;color:var(--ink-soft);
+  }
+  .breakdown-line .item{color:var(--ink);display:flex;align-items:baseline;gap:6px;}
+  .breakdown-line .item::before{content:"•";font-family:'Inter',sans-serif;font-size:13px;color:var(--ink-faint);}
+  .breakdown-line .tag{display:block;font-family:'Inter',sans-serif;font-size:11px;color:var(--ink-faint);margin-top:1px;margin-left:15px;}
+  .breakdown-note{
+    margin-top:12px;font-size:12px;color:var(--ink-faint);
+    border-left:2px solid var(--line);padding-left:10px;
+  }
+  .breakdown-note.flag{border-left-color:var(--red);color:#8a3a34;background:var(--red-soft);padding:8px 10px;border-radius:6px;}
+
+  /* flags */
+  .flags{margin-top:18px;padding-top:16px;border-top:1px solid var(--line-soft);}
+  .flags-title{font-family:'IBM Plex Mono',monospace;font-size:10.5px;text-transform:uppercase;letter-spacing:0.07em;color:var(--ink-faint);margin:14px 0 8px;}
+  .flags-title:first-child{margin-top:0;}
+  .chip-row{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:4px;}
+  .flag-chip{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:7px 12px;border-radius:8px;font-size:12.5px;font-weight:700;line-height:1.3;
+  }
+  .flag-chip.green{background:#D1FAE5;color:#065F46;border:1px solid #6EE7B7;}
+  .flag-chip.red{background:#FEE2E2;color:#7F1D1D;border:1px solid #FCA5A5;}
+  .flag-chip .ic{font-size:12px;}
+  .quote-card{
+    display:flex;align-items:flex-start;justify-content:space-between;gap:8px;
+    padding:10px 12px;border-radius:8px;font-size:12.5px;line-height:1.45;margin-bottom:7px;font-weight:500;
+  }
+  .quote-card.green{background:#ECFDF5;border-left:4px solid #16A34A;color:#065F46;}
+  .quote-card.red{background:#FEF2F2;border-left:4px solid #DC2626;color:#7F1D1D;}
+  .quote-card a{
+    flex-shrink:0;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;
+    text-decoration:none;white-space:nowrap;padding:3px 8px;border-radius:20px;
+    background:rgba(255,255,255,0.65);
+  }
+  .quote-card.green a{color:#065F46;}
+  .quote-card.red a{color:#7F1D1D;}
+  .quote-card a:hover{background:#fff;}
+
+  .assumption-note{
+    font-size:12px;color:var(--ink-faint);text-align:center;margin:0 auto 36px;
+    font-family:'IBM Plex Mono',monospace;max-width:720px;
+  }
+
+  .section{margin-bottom:8px;}
+  .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:20px;margin-bottom:20px;border-bottom:1px solid var(--line);padding-bottom:14px;}
+  .section-head h2{font-size:20px;}
+  .vendor-table{width:100%;border-collapse:collapse;font-size:13.5px;}
+  .vendor-table th,.vendor-table td{padding:11px 12px;border-bottom:1px solid var(--line-soft);text-align:left;}
+  .vendor-table thead th{font-family:'IBM Plex Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-faint);border-bottom:1px solid var(--line);}
+  .vendor-table td.num{font-family:'IBM Plex Mono',monospace;}
+  .vendor-table tr.hi td{background:var(--paper-tint);}
+  .vendor-table tr.hi td:first-child{border-left:3px solid var(--purple);font-weight:600;}
+
+  footer{
+    border-top:1px solid var(--line);padding-top:20px;margin-top:44px;
+    font-size:12px;color:var(--ink-faint);display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;
+  }
+
+  @media (max-width:640px){
+    .wrap{padding:0 16px 64px;}
+    .hero-band{padding:36px 16px 48px;}
+    .panel{padding:22px 18px 4px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="hero-band">
+  <div class="hero-inner">
+    <div class="eyebrow">Interactive · updates live</div>
+    <h1>Cost model: Snov.io vs. the Alternate Stack</h1>
+    <p class="sub">Type your numbers, see both totals recalculate, and read the honest tradeoffs — not just the price — for whichever tools are active in each scenario.</p>
+    <div class="internal-tag">🔒 Internal use only — not for prospect-facing sharing</div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <div class="panel">
+    <div class="panel-title">Your monthly usage</div>
+
+    <div class="field">
+      <div class="field-head">
+        <div class="field-label">Contacts to find &amp; verify<span class="hint">Drives Snov.io credits · Apollo export credits · Instantly's plan tier</span></div>
+        <div class="value-box"><input class="field-value-input mono" id="num-leads" type="number" min="0" step="50" value="5000"><span class="field-unit">/mo</span></div>
+      </div>
+      <input type="range" id="in-leads" min="0" max="20000" step="50" value="5000">
+      <div class="scale-marks"><span>0</span><span>5K</span><span>10K</span><span>15K</span><span>20K+</span></div>
+    </div>
+
+    <div class="field">
+      <div class="field-head">
+        <div class="field-label">Phone numbers needed<span class="hint">Drives Snov.io enrichment tokens · Apollo mobile credits</span></div>
+        <div class="value-box"><input class="field-value-input mono" id="num-phones" type="number" min="0" step="10" value="500"><span class="field-unit">/mo</span></div>
+      </div>
+      <input type="range" id="in-phones" min="0" max="2000" step="10" value="500">
+      <div class="scale-marks"><span>0</span><span>500</span><span>1,000</span><span>1,500</span><span>2,000+</span></div>
+    </div>
+
+    <div class="field">
+      <div class="field-head">
+        <div class="field-label">LinkedIn seats running outreach<span class="hint">Drives Snov.io LinkedIn slots · HeyReach/Dripify seats</span></div>
+        <div class="value-box"><input class="field-value-input mono" id="num-seats" type="number" min="0" step="1" value="1"><span class="field-unit">seats</span></div>
+      </div>
+      <input type="range" id="in-seats" min="0" max="15" step="1" value="1">
+      <div class="scale-marks"><span>0</span><span>4</span><span>8</span><span>11</span><span>15+</span></div>
+    </div>
+
+    <div class="advanced-toggle" id="advanced-toggle">▸ Team size differs from LinkedIn seats?</div>
+    <div class="advanced-panel" id="advanced-panel">
+      <div class="field">
+        <div class="field-head">
+          <div class="field-label">Apollo / Dripify seats (team size)<span class="hint">Only matters if your team is bigger than your LinkedIn seat count</span></div>
+          <div class="value-box"><input class="field-value-input mono" id="num-teamsize" type="number" min="1" step="1" value="1"><span class="field-unit">seats</span></div>
+        </div>
+        <input type="range" id="in-teamsize" min="1" max="15" step="1" value="1">
+      </div>
+    </div>
+
+    <div class="toggle-row">
+      <div>
+        <div class="toggle-group-label">Billing cycle</div>
+        <div class="segmented" id="toggle-billing">
+          <button data-val="annual" class="active">Annual</button>
+          <button data-val="monthly">Monthly</button>
+        </div>
+      </div>
+      <div>
+        <div class="toggle-group-label">Alternate Stack's sending tool</div>
+        <div class="segmented" id="toggle-sending">
+          <button data-val="instantly" class="active">+ Instantly</button>
+          <button data-val="apollo-only">Apollo sequences only</button>
+        </div>
+      </div>
+      <div>
+        <div class="toggle-group-label">Alternate Stack's LinkedIn tool</div>
+        <div class="segmented" id="toggle-li">
+          <button data-val="heyreach" class="active">HeyReach</button>
+          <button data-val="dripify">Dripify</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="result-row">
+    <div class="result-card">
+      <div class="result-label">Alternate Stack</div>
+      <div class="result-name" id="stack-name">Apollo + Instantly + HeyReach</div>
+      <div class="result-amount mono">$<span id="stack-total">0</span><span class="per">/mo</span></div>
+      <div class="delta-line" id="stack-delta-line"><span class="dot"></span><span id="stack-delta-text">—</span></div>
+      <div class="breakdown" id="stack-breakdown"></div>
+      <div class="flags" id="stack-flags"></div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-label">Snov.io</div>
+      <div class="result-name">Sales Suite + LinkedIn + Enrichment</div>
+      <div class="result-amount mono">$<span id="snov-total">0</span><span class="per">/mo</span></div>
+      <div class="delta-line" id="snov-delta-line"><span class="dot"></span><span id="snov-delta-text">—</span></div>
+      <div class="breakdown" id="snov-breakdown"></div>
+      <div class="flags" id="snov-flags"></div>
+    </div>
+  </div>
+
+  <p class="assumption-note">Assumes every contact you find &amp; verify is also the one you email. Combo/bundle discounts some vendors offer on multi-product or 3-month plans aren't modeled here — this is list pricing only. Apollo's mobile/export credit allotments vary across sources at time of writing — confirm current figures directly with Apollo before using in a live deal.</p>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>How each tier gets picked</h2>
+    </div>
+    <p style="font-size:14px;color:var(--ink-soft);margin-top:-8px;margin-bottom:20px;">The calculator always picks the <em>smallest tier that covers your usage</em> for each vendor — the same way a careful buyer would shop it manually.</p>
+    <table class="vendor-table" id="ref-table">
+      <thead><tr><th>Vendor</th><th>Product</th><th>Tier selected</th><th>Covers</th><th class="num">Cost / mo</th></tr></thead>
+      <tbody id="ref-table-body"></tbody>
+    </table>
+  </section>
+
+  <footer>
+    <span>Pricing sourced from Snov.io's official pricing page and vendor sites, cross-checked against RB2B, Saleshandy, and Salesforge comparison articles as of Jul 2026. Tier logic is a best-effort model of public list pricing — always confirm against live vendor pages before quoting externally. Internal use only.</span>
+    <span class="mono">v2.0</span>
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  const snovTiers = [
+    {name:'Trial', credits:50, recipients:100, price:0},
+    {name:'Starter', credits:1000, recipients:5000, price:39},
+    {name:'Pro S', credits:5000, recipients:25000, price:99},
+    {name:'Pro M', credits:20000, recipients:50000, price:189},
+    {name:'Pro L', credits:50000, recipients:100000, price:369},
+    {name:'Ultra', credits:100000, recipients:200000, price:738},
+  ];
+  const apolloTiers = [
+    {name:'Basic', mobile:75, exportC:1000, annual:49, monthly:59, minSeats:1},
+    {name:'Professional', mobile:100, exportC:2000, annual:79, monthly:99, minSeats:1},
+    {name:'Organization', mobile:200, exportC:4000, annual:119, monthly:149, minSeats:3},
+  ];
+  const instantlyTiers = [
+    {name:'Growth', maxRecipients:5000, annual:37.60, monthly:47},
+    {name:'Hypergrowth', maxRecipients:50000, annual:77.60, monthly:97},
+    {name:'Light Speed', maxRecipients:Infinity, annual:286.30, monthly:358},
+  ];
+
+  // plan-level flags: short, structural, tied to how the plan actually works
+  // voice flags: real customer/reviewer sentiment, paraphrased with a link to the original
+  const flagsData = {
+    snov: {
+      plan: {
+        green: ['One invoice for find + verify + send + warmup + CRM', 'Credits never expire'],
+        red: ['LinkedIn is a paid add-on, from $52/seat/mo', 'Custom Ultra pricing needs a sales call']
+      },
+      voice: [
+        {tone:'green', text:"Populus Sales' CEO calls it the most complete platform for prospecting and cold outreach.", link:'https://snov.io/testimonials/snovio-populus-sales-case-study', src:'Snov.io case study'},
+        {tone:'green', text:"Moosend's Head of Sales says Snov.io's data is more trustworthy and consistent than other tools they've used.", link:'https://snov.io/testimonials/', src:'Snov.io testimonials'},
+        {tone:'green', text:"Forecastio's CMO says the LinkedIn automation lets email and LinkedIn run on autopilot from one platform.", link:'https://snov.io/testimonials/', src:'Snov.io testimonials'}
+      ]
+    },
+    apollo: {
+      plan: {
+        green: ['Free forever plan available', 'Large database, 65+ search filters'],
+        red: ['No built-in email warmup — discontinued 2024', 'Organization tier needs a 3-seat minimum', 'Lead credits expire monthly, no rollover']
+      },
+      voice: [
+        {tone:'red', text:"A G2 reviewer reports a notable share of Apollo's \u201cverified\u201d emails still bounce, hurting campaign results.", link:'https://www.g2.com/products/apollo-io/reviews/apollo-io-review-10714108', src:'G2 review'},
+        {tone:'red', text:"Another G2 reviewer found Apollo's personalization variables confusing to set up correctly.", link:'https://www.g2.com/products/apollo-io/reviews/apollo-io-review-10190734', src:'G2 review'}
+      ]
+    },
+    instantly: {
+      plan: {
+        green: ['Flat-rate, unlimited email accounts', 'Strong warmup & deliverability tooling'],
+        red: ['Full reply inbox needs the $77.60+/mo Hypergrowth plan', 'Lead database sold separately from sending']
+      },
+      voice: [
+        {tone:'red', text:"A G2 reviewer said Instantly's database is weak outside the US, especially for UK and e-commerce targeting.", link:'https://www.g2.com/products/instantly/reviews/instantly-review-10562264', src:'G2 review'},
+        {tone:'red', text:"One reviewer reported roughly 80% of a pre-warmed campaign landing in spam, well below expected performance.", link:'https://www.g2.com/products/instantly/reviews/instantly-review-10746310', src:'G2 review'}
+      ]
+    },
+    heyreach: {
+      plan: {
+        green: ['Purpose-built LinkedIn safety tooling'],
+        red: ['No email capability — LinkedIn only']
+      },
+      voice: []
+    },
+    dripify: {
+      plan: {
+        green: ['Lower entry price than HeyReach'],
+        red: ['No email capability, no flat agency-rate tier']
+      },
+      voice: []
+    }
+  };
+
+  const fmt = n => Math.round(n).toLocaleString('en-US');
+  const fmt2 = n => n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const clamp = (v,min,max) => Math.min(Math.max(v,min),max);
+
+  const $ = id => document.getElementById(id);
+  const rangeLeads = $('in-leads'), numLeads = $('num-leads');
+  const rangePhones = $('in-phones'), numPhones = $('num-phones');
+  const rangeSeats = $('in-seats'), numSeats = $('num-seats');
+  const rangeTeam = $('in-teamsize'), numTeam = $('num-teamsize');
+  const advToggle = $('advanced-toggle'), advPanel = $('advanced-panel');
+  const billingToggle = $('toggle-billing'), liToggle = $('toggle-li'), sendingToggle = $('toggle-sending');
+
+  let billing = 'annual';
+  let liTool = 'heyreach';
+  let sendingMode = 'instantly';
+  let teamOverride = false;
+
+  advToggle.addEventListener('click', () => {
+    teamOverride = !advPanel.classList.contains('open');
+    advPanel.classList.toggle('open');
+    advToggle.textContent = (advPanel.classList.contains('open') ? '▾ ' : '▸ ') + 'Team size differs from LinkedIn seats?';
+    render();
+  });
+
+  function wireSegmented(el, onChange){
+    el.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        el.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        onChange(btn.dataset.val);
+      });
+    });
+  }
+  wireSegmented(billingToggle, v => { billing = v; render(); });
+  wireSegmented(liToggle, v => { liTool = v; render(); });
+  wireSegmented(sendingToggle, v => { sendingMode = v; render(); });
+
+  function bindPair(rangeEl, numEl){
+    rangeEl.addEventListener('input', () => { numEl.value = rangeEl.value; render(); });
+    numEl.addEventListener('input', () => {
+      let v = numEl.value === '' ? 0 : parseInt(numEl.value, 10);
+      if (isNaN(v) || v < 0) v = 0;
+      const rMax = parseInt(rangeEl.max, 10), rMin = parseInt(rangeEl.min, 10);
+      rangeEl.value = clamp(v, rMin, rMax);
+      render();
+    });
+  }
+  bindPair(rangeLeads, numLeads);
+  bindPair(rangePhones, numPhones);
+  bindPair(rangeSeats, numSeats);
+  bindPair(rangeTeam, numTeam);
+
+  function readVal(numEl){
+    const v = parseInt(numEl.value, 10);
+    return isNaN(v) || v < 0 ? 0 : v;
+  }
+
+  function pickSnovTier(leads, recipients){
+    for (const t of snovTiers){
+      if (t.credits >= leads && t.recipients >= recipients) return {tier: t, custom:false};
+    }
+    const rateCredit = 738/100000;
+    const rateRecip = 738/200000;
+    const price = Math.max(leads*rateCredit, recipients*rateRecip, 738);
+    return {tier:{name:'Custom Ultra (est.)', credits:leads, recipients:recipients, price:price}, custom:true};
+  }
+
+  function calcSnov(leads, phones, seats, billing){
+    const recipients = leads;
+    const {tier, custom} = pickSnovTier(leads, recipients);
+    const suitePrice = custom ? tier.price : (billing === 'annual' ? tier.price*0.75 : tier.price);
+    const liRate = billing === 'annual' ? 52 : 59;
+    const liCost = seats * liRate;
+    const phoneCost = phones * 0.20;
+    return { total: suitePrice + liCost + phoneCost, tier, custom, suitePrice, liCost, phoneCost, liRate };
+  }
+
+  function pickApolloTier(leads, phones, seats){
+    for (const t of apolloTiers){
+      const billedSeats = Math.max(seats, t.minSeats);
+      if (billedSeats*t.mobile >= phones && billedSeats*t.exportC >= leads) return {tier:t, billedSeats, overage:0};
+    }
+    const top = apolloTiers[apolloTiers.length-1];
+    const billedSeats = Math.max(seats, top.minSeats);
+    const shortfall = Math.max(0, leads - billedSeats*top.exportC);
+    const overage = Math.ceil(shortfall/1000) * 25;
+    const mobileShortfall = phones > billedSeats*top.mobile;
+    return {tier:top, billedSeats, overage, mobileShortfall};
+  }
+
+  function calcApollo(leads, phones, seats, billing){
+    const {tier, billedSeats, overage, mobileShortfall} = pickApolloTier(leads, phones, seats);
+    const perSeat = billing === 'annual' ? tier.annual : tier.monthly;
+    return {total: perSeat*billedSeats + overage, tier, perSeat, seats, billedSeats, overage, mobileShortfall};
+  }
+
+  function pickInstantlyTier(recipients){
+    for (const t of instantlyTiers){ if (recipients <= t.maxRecipients) return t; }
+    return instantlyTiers[instantlyTiers.length-1];
+  }
+
+  function calcInstantly(recipients, billing){
+    const tier = pickInstantlyTier(recipients);
+    const price = billing === 'annual' ? tier.annual : tier.monthly;
+    return {total: price, tier};
+  }
+
+  function calcHeyReach(seats, billing){
+    if (seats === 0) return {total:0, label:'No seats needed', tierName:'—'};
+    const perSeatRate = billing === 'annual' ? 59 : 79;
+    const perSeatCost = seats * perSeatRate;
+    const agencyFlat = billing === 'annual' ? 749 : 999;
+    const unlimitedFlat = billing === 'annual' ? 1499 : 1999;
+    if (seats <= 9) return {total: perSeatCost, label: seats + ' seat(s) @ $' + perSeatRate + '/mo', tierName:'Growth'};
+    if (seats <= 50) {
+      const useFlat = agencyFlat < perSeatCost;
+      return {total: useFlat ? agencyFlat : perSeatCost, label: useFlat ? 'Agency flat (50 senders)' : seats+' seats @ $'+perSeatRate+'/mo', tierName: useFlat ? 'Agency':'Growth'};
+    }
+    return {total: unlimitedFlat, label:'Unlimited plan', tierName:'Unlimited'};
+  }
+
+  function calcDripify(seats, billing){
+    if (seats === 0) return {total:0, label:'No seats needed', tierName:'—'};
+    const perSeatRate = billing === 'annual' ? 59 : 79;
+    return {total: seats*perSeatRate, label: seats+' seat(s) @ $'+perSeatRate+'/mo', tierName:'Pro'};
+  }
+
+  function renderFlags(el, sources){
+    const planGreen = [], planRed = [], quotes = [];
+    sources.forEach(key => {
+      const f = flagsData[key];
+      if (!f) return;
+      f.plan.green.forEach(g => planGreen.push(g));
+      f.plan.red.forEach(r => planRed.push(r));
+      f.voice.forEach(q => quotes.push(q));
+    });
+    const chipRow = (items, tone, icon) => items.length ? `<div class="chip-row">${items.map(t => `<span class="flag-chip ${tone}"><span class="ic">${icon}</span>${t}</span>`).join('')}</div>` : '';
+    const quoteCards = quotes.map(q => `
+      <div class="quote-card ${q.tone}">
+        <span>${q.text}</span>
+        <a href="${q.link}" target="_blank" rel="noopener">↗ ${q.src}</a>
+      </div>
+    `).join('');
+    el.innerHTML = `
+      <div class="flags-title">Plan flags</div>
+      ${chipRow(planGreen, 'green', '✓')}
+      ${chipRow(planRed, 'red', '!')}
+      ${quotes.length ? `<div class="flags-title">What people are saying</div>${quoteCards}` : ''}
+    `;
+  }
+
+  function render(){
+    const leads = readVal(numLeads), phones = readVal(numPhones), seats = readVal(numSeats);
+    const team = teamOverride ? readVal(numTeam) : Math.max(seats,1);
+    const recipients = leads;
+
+    const snov = calcSnov(leads, phones, seats, billing);
+    const apollo = calcApollo(leads, phones, team, billing);
+    const useInstantly = sendingMode === 'instantly';
+    const instantly = useInstantly ? calcInstantly(recipients, billing) : {total:0, tier:{name:'Not used', maxRecipients:0}};
+    const li = liTool === 'heyreach' ? calcHeyReach(seats, billing) : calcDripify(seats, billing);
+
+    const stackTotal = apollo.total + instantly.total + li.total;
+    const snovTotal = snov.total;
+
+    $('stack-total').textContent = fmt2(stackTotal);
+    $('snov-total').textContent = fmt2(snovTotal);
+
+    const stackParts = ['Apollo'];
+    if (useInstantly) stackParts.push('Instantly');
+    if (seats > 0) stackParts.push(liTool==='heyreach' ? 'HeyReach' : 'Dripify');
+    $('stack-name').textContent = 'Alternate Stack — ' + stackParts.join(' + ');
+
+    const diff = stackTotal - snovTotal;
+    const diffText = Math.abs(diff) < 0.5 ? 'Within $0.50/mo of each other' : `$${fmt2(Math.abs(diff))}/mo ${diff>0?'higher':'lower'} than Snov.io`;
+    const diffTextSnov = Math.abs(diff) < 0.5 ? 'Within $0.50/mo of each other' : `$${fmt2(Math.abs(diff))}/mo ${diff<0?'higher':'lower'} than the Alternate Stack`;
+    $('stack-delta-text').textContent = diffText;
+    $('snov-delta-text').textContent = diffTextSnov;
+
+    const apolloMinNote = apollo.billedSeats > team
+      ? `<div class="breakdown-note">Apollo's Organization tier requires a 3-seat minimum — billed for ${apollo.billedSeats} even though you set ${team}.</div>`
+      : '';
+
+    $('stack-breakdown').innerHTML = `
+      <div class="breakdown-line"><span class="item">Apollo — ${apollo.tier.name}<span class="tag">${apollo.billedSeats} seat(s) billed, ${billing}</span></span><span class="mono">$${fmt2(apollo.total)}</span></div>
+      ${useInstantly ? `<div class="breakdown-line"><span class="item">Instantly — ${instantly.tier.name}<span class="tag">up to ${instantly.tier.maxRecipients===Infinity?'unlimited':fmt(instantly.tier.maxRecipients)} recipients, ${billing}</span></span><span class="mono">$${fmt2(instantly.total)}</span></div>` : ''}
+      ${seats > 0 ? `<div class="breakdown-line"><span class="item">${liTool==='heyreach'?'HeyReach':'Dripify'} — ${li.tierName||'—'}<span class="tag">${li.label}</span></span><span class="mono">$${fmt2(li.total)}</span></div>` : ''}
+      ${apolloMinNote}
+      ${apollo.overage>0 ? `<div class="breakdown-note flag">Apollo's top tier is short ${fmt(Math.max(0,leads-apollo.billedSeats*apolloTiers[2].exportC))} lead credits at this usage — adds $${fmt2(apollo.overage)}/mo in overage.</div>` : ''}
+      ${apollo.mobileShortfall ? `<div class="breakdown-note flag">Phone volume exceeds Apollo Organization's mobile credit cap even at ${apollo.billedSeats} seats — this would need a custom/enterprise quote.</div>` : ''}
+    `;
+
+    $('snov-breakdown').innerHTML = `
+      <div class="breakdown-line"><span class="item">Sales Suite — ${snov.tier.name}<span class="tag">${snov.custom? 'From 200,000 credits (custom)' : fmt(snov.tier.credits)+' credits, '+fmt(snov.tier.recipients)+' recipients, '+billing}</span></span><span class="mono">$${fmt2(snov.suitePrice)}</span></div>
+      ${seats > 0 ? `<div class="breakdown-line"><span class="item">LinkedIn Automation<span class="tag">${seats} seat(s) @ $${snov.liRate}/mo, bundled discount</span></span><span class="mono">$${fmt2(snov.liCost)}</span></div>` : ''}
+      ${phones > 0 ? `<div class="breakdown-line"><span class="item">Phone &amp; Data Enrichment<span class="tag">${fmt(phones)} numbers × 10 tokens × $0.02</span></span><span class="mono">$${fmt2(snov.phoneCost)}</span></div>` : ''}
+      ${snov.custom ? `<div class="breakdown-note flag">Usage exceeds the public Ultra tier — this is an estimate at Ultra's per-credit rate. Actual Custom Ultra pricing is negotiated.</div>` : ''}
+    `;
+
+    const stackFlagKeys = ['apollo'];
+    if (useInstantly) stackFlagKeys.push('instantly');
+    if (seats > 0) stackFlagKeys.push(liTool);
+    renderFlags($('stack-flags'), stackFlagKeys);
+    renderFlags($('snov-flags'), ['snov']);
+
+    $('ref-table-body').innerHTML = `
+      <tr class="hi"><td>Snov.io</td><td>Sales Suite</td><td>${snov.tier.name}</td><td>${snov.custom?'—':fmt(snov.tier.credits)+' credits / '+fmt(snov.tier.recipients)+' recipients'}</td><td class="num">$${fmt2(snov.suitePrice)}</td></tr>
+      <tr class="hi"><td>Snov.io</td><td>LinkedIn Automation</td><td>${seats} seat(s)</td><td>—</td><td class="num">$${fmt2(snov.liCost)}</td></tr>
+      <tr class="hi"><td>Snov.io</td><td>Phone &amp; Data Enrichment</td><td>Pay-as-you-go</td><td>${fmt(phones)} numbers</td><td class="num">$${fmt2(snov.phoneCost)}</td></tr>
+      <tr><td>Apollo.io</td><td>Lead find + verify + phone${useInstantly?'':' + sending'}</td><td>${apollo.tier.name}</td><td>${fmt(apollo.billedSeats*apollo.tier.exportC)} export / ${fmt(apollo.billedSeats*apollo.tier.mobile)} mobile (${apollo.billedSeats} seats billed)</td><td class="num">$${fmt2(apollo.total)}</td></tr>
+      ${useInstantly ? `<tr><td>Instantly</td><td>Sending + warmup</td><td>${instantly.tier.name}</td><td>up to ${instantly.tier.maxRecipients===Infinity?'unlimited':fmt(instantly.tier.maxRecipients)} recipients</td><td class="num">$${fmt2(instantly.total)}</td></tr>` : `<tr><td>Instantly</td><td colspan="3" style="color:var(--ink-faint);">Not used — Apollo's sequences selected instead</td><td class="num">$0.00</td></tr>`}
+      <tr><td>${liTool==='heyreach'?'HeyReach':'Dripify'}</td><td>LinkedIn outreach</td><td>${li.tierName||'—'}</td><td>${seats} seat(s)</td><td class="num">$${fmt2(li.total)}</td></tr>
+    `;
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
